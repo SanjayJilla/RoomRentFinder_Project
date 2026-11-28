@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Literal
 import re
 import math
+import secrets
+import hashlib
 
 def haversine_distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """
@@ -50,6 +52,7 @@ from dotenv import load_dotenv
 from email_service import (
     send_password_reset_email,
     send_verification_email,
+    send_registration_otp_email,
     send_enquiry_received_email,
     send_enquiry_status_updated_email
 )
@@ -62,6 +65,9 @@ ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(
     os.getenv("JWT_EXPIRE_MINUTES", "60")
 )
+
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@roomrentfinder.me")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "Admin@12345")
 
 if not SECRET_KEY:
     raise RuntimeError("JWT_SECRET_KEY is missing in .env")
@@ -283,6 +289,30 @@ def get_current_student(
         raise credentials_exception
 
     return student
+
+
+admin_bearer = HTTPBearer()
+
+def get_current_admin(
+    credentials: HTTPAuthorizationCredentials = Depends(admin_bearer)
+):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired admin token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            SECRET_KEY,
+            algorithms=[ALGORITHM]
+        )
+        role = payload.get("role")
+        if role != "admin":
+            raise credentials_exception
+        return payload
+    except (InvalidTokenError, KeyError, ValueError, TypeError):
+        raise credentials_exception
 
 
 @app.post("/rooms", response_model=RoomResponse)
@@ -528,6 +558,134 @@ class StudentLogin(BaseModel):
     
 
 
+class RegisterOtpRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    phone: str = Field(pattern=r"^[0-9]{10}$")
+    password: str
+    role: Literal["owner", "student"]
+
+    @field_validator("password")
+    @classmethod
+    def check_password(cls, v: str) -> str:
+        return validate_password_strength(v)
+
+class VerifyRegisterOtpRequest(BaseModel):
+    otp: str = Field(pattern=r"^[0-9]{6}$")
+    otp_token: str
+
+@app.post("/auth/send-register-otp")
+@limiter.limit("5/minute")
+def send_register_otp(
+    request: Request,
+    data: RegisterOtpRequest,
+    db: Session = Depends(get_db)
+):
+    email = str(data.email).lower()
+
+    # Pre-check for duplicate emails across the requested role
+    if data.role == "owner":
+        existing = db.query(Owner).filter(func.lower(Owner.email) == email).first()
+        if existing:
+            raise HTTPException(
+                status_code=409,
+                detail="An owner account with this email already exists."
+            )
+    else:
+        existing = db.query(Student).filter(func.lower(Student.email) == email).first()
+        if existing:
+            raise HTTPException(
+                status_code=409,
+                detail="A renter/student account with this email already exists."
+            )
+
+    # Generate 6-digit OTP
+    otp_code = f"{secrets.randbelow(900000) + 100000:06d}"
+    otp_hash = hashlib.sha256(f"{otp_code}:{SECRET_KEY}".encode()).hexdigest()
+
+    # Send OTP via Brevo
+    email_sent = send_registration_otp_email(email, data.name.strip(), otp_code)
+    if not email_sent:
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to send verification code. Please check your email address and try again."
+        )
+
+    # Encode registration data + otp_hash into a 10-minute JWT token
+    exp = datetime.now(timezone.utc) + timedelta(minutes=10)
+    token_payload = {
+        "purpose": "registration_otp",
+        "otp_hash": otp_hash,
+        "role": data.role,
+        "name": data.name.strip(),
+        "email": email,
+        "phone": data.phone,
+        "password_hash": password_hasher.hash(data.password),
+        "exp": exp
+    }
+    otp_token = jwt.encode(token_payload, SECRET_KEY, algorithm=ALGORITHM)
+
+    return {
+        "message": f"A 6-digit verification code has been sent to {email}.",
+        "otp_token": otp_token,
+        "expires_in_seconds": 600
+    }
+
+@app.post("/auth/verify-register-otp", status_code=status.HTTP_201_CREATED)
+@limiter.limit("10/minute")
+def verify_register_otp(
+    request: Request,
+    data: VerifyRegisterOtpRequest,
+    db: Session = Depends(get_db)
+):
+    try:
+        payload = jwt.decode(data.otp_token, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=400,
+            detail="Verification code has expired. Please request a new one."
+        )
+    except InvalidTokenError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid registration session. Please start registration again."
+        )
+
+    if payload.get("purpose") != "registration_otp":
+        raise HTTPException(status_code=400, detail="Invalid token purpose.")
+
+    # Verify OTP
+    expected_hash = payload.get("otp_hash")
+    input_hash = hashlib.sha256(f"{data.otp}:{SECRET_KEY}".encode()).hexdigest()
+    if not secrets.compare_digest(input_hash, expected_hash):
+        raise HTTPException(status_code=400, detail="Invalid verification code. Please try again.")
+
+    role = payload.get("role")
+    email = payload.get("email")
+    name = payload.get("name")
+    phone = payload.get("phone")
+    pwd_hash = payload.get("password_hash")
+
+    if role == "owner":
+        # Final duplicate check
+        if db.query(Owner).filter(func.lower(Owner.email) == email).first():
+            raise HTTPException(status_code=409, detail="An owner with this email already exists.")
+        user = Owner(name=name, email=email, phone=phone, password_hash=pwd_hash)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return {"message": "Owner registered successfully! You can now log in.", "role": "owner"}
+    else:
+        # Final duplicate check
+        if db.query(Student).filter(func.lower(Student.email) == email).first():
+            raise HTTPException(status_code=409, detail="A renter with this email already exists.")
+        user = Student(name=name, email=email, phone=phone, password_hash=pwd_hash)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return {"message": "Account registered successfully! You can now log in.", "role": "student"}
+
+
 class OwnerResponse(BaseModel):
     id: int
     name: str
@@ -745,6 +903,143 @@ def login_student(
         "student_id": student.id,
         "student_name": student.name
     }
+
+
+class AdminLoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+@app.post("/admin/login")
+@limiter.limit("5/minute")
+def admin_login(
+    request: Request,
+    data: AdminLoginRequest
+):
+    if (
+        str(data.email).lower() != ADMIN_EMAIL.lower()
+        or data.password != ADMIN_PASSWORD
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid admin credentials"
+        )
+
+    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    token = jwt.encode(
+        {"sub": "admin", "role": "admin", "exp": expire},
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "role": "admin",
+        "admin_email": ADMIN_EMAIL
+    }
+
+@app.get("/admin/stats")
+def get_admin_stats(
+    admin: dict = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    total_owners = db.query(Owner).count()
+    total_students = db.query(Student).count()
+    total_rooms = db.query(Room).count()
+    total_enquiries = db.query(Enquiry).count()
+    pending_enquiries = db.query(Enquiry).filter(Enquiry.status == "Pending").count()
+    accepted_enquiries = db.query(Enquiry).filter(Enquiry.status == "Accepted").count()
+    rejected_enquiries = db.query(Enquiry).filter(Enquiry.status == "Rejected").count()
+
+    return {
+        "total_owners": total_owners,
+        "total_students": total_students,
+        "total_rooms": total_rooms,
+        "total_enquiries": total_enquiries,
+        "pending_enquiries": pending_enquiries,
+        "accepted_enquiries": accepted_enquiries,
+        "rejected_enquiries": rejected_enquiries,
+    }
+
+@app.get("/admin/users")
+def get_admin_users(
+    admin: dict = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    owners = db.query(Owner).order_by(Owner.id.desc()).all()
+    students = db.query(Student).order_by(Student.id.desc()).all()
+
+    return {
+        "owners": [
+            {"id": o.id, "name": o.name, "email": o.email, "phone": o.phone, "room_count": len(o.rooms or [])}
+            for o in owners
+        ],
+        "students": [
+            {"id": s.id, "name": s.name, "email": s.email, "phone": s.phone}
+            for s in students
+        ]
+    }
+
+@app.get("/admin/rooms")
+def get_admin_rooms(
+    admin: dict = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    rooms = db.query(Room).options(selectinload(Room.images)).order_by(Room.id.desc()).all()
+    result = []
+    for r in rooms:
+        owner = db.get(Owner, r.owner_id)
+        result.append({
+            "id": r.id,
+            "title": r.title,
+            "location": r.location,
+            "rent": r.rent,
+            "available_rooms": r.available_rooms,
+            "total_rooms": r.total_rooms,
+            "owner_name": owner.name if owner else "Unknown",
+            "owner_email": owner.email if owner else "Unknown",
+            "owner_phone": owner.phone if owner else "Unknown",
+            "image_count": len(r.images or [])
+        })
+    return {"rooms": result}
+
+@app.get("/admin/enquiries")
+def get_admin_enquiries(
+    admin: dict = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    enquiries = db.query(Enquiry).order_by(Enquiry.id.desc()).limit(100).all()
+    result = []
+    for e in enquiries:
+        room = db.get(Room, e.room_id) if e.room_id else None
+        student = db.get(Student, e.student_id) if e.student_id else None
+        owner = db.get(Owner, room.owner_id) if room else None
+        result.append({
+            "id": e.id,
+            "status": e.status,
+            "message": e.message,
+            "created_at": str(e.created_at) if hasattr(e, "created_at") else None,
+            "room_title": room.title if room else "Room Deleted",
+            "renter_name": student.name if student else "Unknown",
+            "renter_email": student.email if student else "Unknown",
+            "renter_phone": student.phone if student else "Unknown",
+            "owner_name": owner.name if owner else "Unknown",
+            "owner_email": owner.email if owner else "Unknown"
+        })
+    return {"enquiries": result}
+
+@app.delete("/admin/rooms/{room_id}")
+def delete_admin_room(
+    room_id: int,
+    admin: dict = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    room = db.get(Room, room_id)
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+    db.delete(room)
+    db.commit()
+    return {"message": f"Room #{room_id} deleted successfully by admin"}
 
 
 class ForgotPasswordRequest(BaseModel):

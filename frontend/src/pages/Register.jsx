@@ -4,6 +4,7 @@ import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
 import { Building2, User, Eye, EyeOff } from "lucide-react";
 import { validatePassword, suggestEmailCorrection } from "../utils/validation";
+import OtpModal from "../components/OtpModal";
 
 function Register() {
   const navigate = useNavigate();
@@ -18,6 +19,8 @@ function Register() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [otpModalOpen, setOtpModalOpen] = useState(false);
+  const [otpToken, setOtpToken] = useState("");
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -44,13 +47,13 @@ function Register() {
     setLoading(true);
 
     try {
-      await axios.post(
-        `${import.meta.env.VITE_API_URL}/owners/register`,
-        form
+      const res = await axios.post(
+        `${import.meta.env.VITE_API_URL}/auth/send-register-otp`,
+        { ...form, role: "owner" }
       );
 
-      alert("Registration successful! Please log in.");
-      navigate("/login");
+      setOtpToken(res.data.otp_token);
+      setOtpModalOpen(true);
     } catch (err) {
       const detail = err.response?.data?.detail;
 
@@ -66,8 +69,30 @@ function Register() {
     }
   };
 
+  const handleResendOtp = async () => {
+    const res = await axios.post(
+      `${import.meta.env.VITE_API_URL}/auth/send-register-otp`,
+      { ...form, role: "owner" }
+    );
+    setOtpToken(res.data.otp_token);
+  };
+
+  const handleVerifySuccess = () => {
+    setOtpModalOpen(false);
+    alert("Registration successful! Please log in.");
+    navigate("/login");
+  };
+
   return (
     <div className="owner-auth-container">
+      <OtpModal
+        isOpen={otpModalOpen}
+        email={form.email}
+        otpToken={otpToken}
+        onVerifySuccess={handleVerifySuccess}
+        onResendOtp={handleResendOtp}
+        onClose={() => setOtpModalOpen(false)}
+      />
       <div className="owner-login-wrapper">
 
         {/* Role Toggle */}

@@ -15,7 +15,6 @@ import {
   Check,
   X,
   Image as ImageIcon,
-  Sparkles,
 } from "lucide-react";
 import { isDemoRoom, getCleanTitle } from "../utils/demoHelper";
 import "../App.css";
@@ -249,11 +248,11 @@ function Home() {
       {/* UI CHANGE: a distinct hero section gives the home page a clear first impression. */}
       <section className="rental-hero">
         <div className="rental-hero-inner">
-          <span className="rental-eyebrow">ROOMRENTFINDER · RENTALS FOR ALL</span>
-          <h1>Find a room that <span>feels like home.</span></h1>
-          <p>Discover verified PGs, apartments and independent rooms that fit your budget and lifestyle.</p>
+          <span className="rental-eyebrow">AFFORDABLE LIVING</span>
+          <h1>Simple, direct room rentals.</h1>
+          <p>Connect directly with property owners and find a place that fits your lifestyle.</p>
           <a className="rental-hero-link" href="#room-listings">
-            Explore available rooms <ArrowRight size={15} />
+            Explore listings <ArrowRight size={15} />
           </a>
         </div>
       </section>
@@ -457,7 +456,7 @@ function Home() {
                       </span>
                       {isDemo && (
                         <span className="rental-demo-badge">
-                          <Sparkles size={10} /> Demo
+                          Demo Listing
                         </span>
                       )}
                       {room.distance_km !== undefined && room.distance_km !== null && (

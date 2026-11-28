@@ -212,6 +212,34 @@ def send_verification_email(to_email: str, name: str, verification_token: str, f
     return send_email(to_email, subject, body)
 
 
+def send_registration_otp_email(to_email: str, name: str, otp_code: str) -> bool:
+    subject = f"{otp_code} is your RoomRentFinder verification code"
+    body = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 28px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+        <div style="margin-bottom: 20px;">
+            <h2 style="color: #0f172a; margin: 0; font-size: 20px; font-weight: 700;">RoomRentFinder</h2>
+        </div>
+        <p style="color: #334155; font-size: 15px; line-height: 1.5; margin: 0 0 16px;">
+            Hello <strong>{name}</strong>,
+        </p>
+        <p style="color: #475569; font-size: 14px; line-height: 1.5; margin: 0 0 24px;">
+            Thank you for registering. Use the 6-digit verification code below to complete your account registration:
+        </p>
+        <div style="text-align: center; margin: 28px 0; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 20px;">
+            <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0f172a; font-family: monospace;">{otp_code}</span>
+        </div>
+        <p style="color: #64748b; font-size: 13px; line-height: 1.5; margin: 0 0 8px;">
+            This code is valid for <strong>10 minutes</strong>. If you did not request this, please ignore this email.
+        </p>
+        <hr style="border: none; border-top: 1px solid #f1f5f9; margin: 24px 0 16px;" />
+        <p style="color: #94a3b8; font-size: 11px; margin: 0;">
+            &copy; RoomRentFinder &middot; Verified Rental Platform
+        </p>
+    </div>
+    """
+    return send_email(to_email, subject, body)
+
+
 def send_enquiry_received_email(
     owner_email: str,
     owner_name: str,

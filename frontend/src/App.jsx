@@ -7,6 +7,9 @@ import {
   User,
   Heart,
   LogOut,
+  GraduationCap,
+  KeyRound,
+  UserPlus,
 } from "lucide-react";
 import Home from "./pages/Home";
 import Login from "./pages/login";
@@ -32,6 +35,13 @@ import OwnerChangePassword from "./pages/OwnerChangePassword";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import VerifyEmail from "./pages/VerifyEmail";
+import AdminLogin from "./pages/AdminLogin";
+import AdminDashboard from "./pages/AdminDashboard";
+
+function AdminProtectedRoute({ children }) {
+  const isAdmin = !!sessionStorage.getItem("admin_token");
+  return isAdmin ? children : <Navigate to="/admin/login" replace />;
+}
 
 
 function ProtectedRoute({ children }) {
@@ -297,7 +307,6 @@ const [dropdownOpen, setDropdownOpen] = useState(false);
                   className="nav-login"
                   aria-expanded={dropdownOpen}
                   onClick={() => setDropdownOpen((prev) => !prev)}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
                 >
                   <span>Login / Register</span>
                   <ChevronDown size={14} className="nav-chevron" />
@@ -305,25 +314,27 @@ const [dropdownOpen, setDropdownOpen] = useState(false);
 
                 <div className="nav-dropdown-menu">
                   <div className="nav-dropdown-category">
-                    Users &amp; Renters
+                    Renters &amp; Students
                   </div>
-                  <Link to="/student/login" onClick={closeMenus}>
-                    User Login
+                  <Link to="/student/login" onClick={closeMenus} className="nav-dropdown-item">
+                    <GraduationCap size={15} className="nav-item-icon" />
+                    <span>Renter Login</span>
                   </Link>
-
-                  <Link to="/student/register" onClick={closeMenus}>
-                    User Register
+                  <Link to="/student/register" onClick={closeMenus} className="nav-dropdown-item">
+                    <UserPlus size={15} className="nav-item-icon" />
+                    <span>Renter Register</span>
                   </Link>
 
                   <div className="nav-dropdown-category nav-category-divider">
                     Property Owners
                   </div>
-                  <Link to="/login" onClick={closeMenus}>
-                    Owner Login
+                  <Link to="/login" onClick={closeMenus} className="nav-dropdown-item">
+                    <KeyRound size={15} className="nav-item-icon" />
+                    <span>Owner Login</span>
                   </Link>
-
-                  <Link to="/register" onClick={closeMenus}>
-                    Owner Register
+                  <Link to="/register" onClick={closeMenus} className="nav-dropdown-item">
+                    <Building2 size={15} className="nav-item-icon" />
+                    <span>Owner Register</span>
                   </Link>
                 </div>
               </div>
@@ -463,6 +474,15 @@ const [dropdownOpen, setDropdownOpen] = useState(false);
             <StudentChangePassword />
             </StudentProtectedRoute>
         }
+        />
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route
+          path="/admin/dashboard"
+          element={
+            <AdminProtectedRoute>
+              <AdminDashboard />
+            </AdminProtectedRoute>
+          }
         />
         <Route
         path="/user/change-password"
