@@ -407,7 +407,27 @@ function Home() {
         </div>
 
         {favoriteError && <p className="rental-alert" role="alert">{favoriteError}</p>}
-        {loading && <div className="rental-state" role="status">Loading rooms…</div>}
+        {loading && (
+          <div className="rental-card-grid" aria-label="Loading listings">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div key={n} className="rental-card rental-card-skeleton">
+                <div className="skeleton-media" />
+                <div className="rental-card-body">
+                  <div className="skeleton-line skeleton-title" />
+                  <div className="skeleton-line skeleton-sub" />
+                  <div className="skeleton-chips">
+                    <span className="skeleton-chip" />
+                    <span className="skeleton-chip" />
+                  </div>
+                  <div className="skeleton-bottom">
+                    <span className="skeleton-price" />
+                    <span className="skeleton-btn" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         {error && <div className="rental-state rental-alert" role="alert">{error}</div>}
         {!loading && !error && rooms.length === 0 && (
           <div className="rental-state">
