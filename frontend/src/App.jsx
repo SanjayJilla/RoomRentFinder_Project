@@ -7,7 +7,6 @@ import {
   User,
   Heart,
   LogOut,
-  GraduationCap,
   KeyRound,
   UserPlus,
 } from "lucide-react";
@@ -28,7 +27,7 @@ import StudentLogin from "./pages/StudentLogin.jsx";
 import StudentDashboard from "./pages/StudentDashboard.jsx";
 import StudentChangePassword from "./pages/StudentChangePassword";
 import StudentProfile from "./pages/StudentProfile";
-import {useEffect, useState} from "react";
+import { useEffect, useState, useRef } from "react";
 import {useLocation,useNavigate} from "react-router-dom";
 import OwnerProfile from "./pages/OwnerProfile";
 import OwnerChangePassword from "./pages/OwnerChangePassword";
@@ -75,7 +74,8 @@ function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
   const [auth, setAuth] = useState({
     owner: false,
     student: false,
@@ -133,6 +133,23 @@ const [dropdownOpen, setDropdownOpen] = useState(false);
     }, 0);
     return () => clearTimeout(timer);
   }, [location.pathname]);
+
+  // Click outside listener to dismiss dropdown cleanly
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    };
+    if (dropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("touchstart", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [dropdownOpen]);
 
   return (
     <>
@@ -301,47 +318,74 @@ const [dropdownOpen, setDropdownOpen] = useState(false);
                 </div>
               </>
             ) : (
-              <div
-                className={`nav-dropdown ${
-                  dropdownOpen ? "nav-dropdown-open" : ""
-                }`}
-              >
-                <button
-                  type="button"
-                  className="nav-login"
-                  aria-expanded={dropdownOpen}
-                  onClick={() => setDropdownOpen((prev) => !prev)}
+              <>
+                {/* Desktop Dropdown */}
+                <div
+                  ref={dropdownRef}
+                  className={`nav-dropdown desktop-only-nav ${
+                    dropdownOpen ? "nav-dropdown-open" : ""
+                  }`}
                 >
-                  <span>Login / Register</span>
-                  <ChevronDown size={14} className="nav-chevron" />
-                </button>
+                  <button
+                    type="button"
+                    className="nav-login"
+                    aria-expanded={dropdownOpen}
+                    onClick={() => setDropdownOpen((prev) => !prev)}
+                  >
+                    <span>Login / Register</span>
+                    <ChevronDown size={14} className="nav-chevron" />
+                  </button>
 
-                <div className="nav-dropdown-menu">
-                  <div className="nav-dropdown-category">
-                    Renters &amp; Students
+                  <div className="nav-dropdown-menu">
+                    <div className="nav-dropdown-category">
+                      Renters &amp; Students
+                    </div>
+                    <Link to="/student/login" onClick={closeMenus} className="nav-dropdown-item">
+                      <User size={15} className="nav-item-icon" />
+                      <span>Renter Login</span>
+                    </Link>
+                    <Link to="/student/register" onClick={closeMenus} className="nav-dropdown-item">
+                      <UserPlus size={15} className="nav-item-icon" />
+                      <span>Renter Register</span>
+                    </Link>
+
+                    <div className="nav-dropdown-category nav-category-divider">
+                      Property Owners
+                    </div>
+                    <Link to="/login" onClick={closeMenus} className="nav-dropdown-item">
+                      <KeyRound size={15} className="nav-item-icon" />
+                      <span>Owner Login</span>
+                    </Link>
+                    <Link to="/register" onClick={closeMenus} className="nav-dropdown-item">
+                      <Building2 size={15} className="nav-item-icon" />
+                      <span>Owner Register</span>
+                    </Link>
                   </div>
-                  <Link to="/student/login" onClick={closeMenus} className="nav-dropdown-item">
-                    <GraduationCap size={15} className="nav-item-icon" />
+                </div>
+
+                {/* Mobile Open List (Clean, No Nested Dropdown) */}
+                <div className="mobile-only-nav-group">
+                  <div className="mobile-nav-heading">Renters &amp; Students</div>
+                  <Link to="/student/login" onClick={closeMenus} className="mobile-nav-link">
+                    <User size={17} className="mobile-nav-icon" />
                     <span>Renter Login</span>
                   </Link>
-                  <Link to="/student/register" onClick={closeMenus} className="nav-dropdown-item">
-                    <UserPlus size={15} className="nav-item-icon" />
+                  <Link to="/student/register" onClick={closeMenus} className="mobile-nav-link">
+                    <UserPlus size={17} className="mobile-nav-icon" />
                     <span>Renter Register</span>
                   </Link>
 
-                  <div className="nav-dropdown-category nav-category-divider">
-                    Property Owners
-                  </div>
-                  <Link to="/login" onClick={closeMenus} className="nav-dropdown-item">
-                    <KeyRound size={15} className="nav-item-icon" />
+                  <div className="mobile-nav-heading" style={{ marginTop: "16px" }}>Property Owners</div>
+                  <Link to="/login" onClick={closeMenus} className="mobile-nav-link">
+                    <KeyRound size={17} className="mobile-nav-icon" />
                     <span>Owner Login</span>
                   </Link>
-                  <Link to="/register" onClick={closeMenus} className="nav-dropdown-item">
-                    <Building2 size={15} className="nav-item-icon" />
+                  <Link to="/register" onClick={closeMenus} className="mobile-nav-link">
+                    <Building2 size={17} className="mobile-nav-icon" />
                     <span>Owner Register</span>
                   </Link>
                 </div>
-              </div>
+              </>
             )}
           </div>
         </div>

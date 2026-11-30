@@ -423,23 +423,28 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 14px;
-    font-size: 15px;
+    padding: 10px 14px;
+    font-size: 14px;
     font-weight: 600;
-    border-radius: 10px;
+    border-radius: 8px;
     box-sizing: border-box;
+    cursor: pointer;
   }
 
   .nav-login {
-    background: #2563eb;
+    background: #0f172a;
     color: #ffffff;
-    border: none;
-    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    border: 1px solid #0f172a;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  }
+
+  .nav-login:hover {
+    background: #1e293b;
   }
 
   .nav-account {
-    background: #f1f5f9;
-    color: #1e293b;
+    background: #f8fafc;
+    color: #0f172a;
     border: 1px solid #e2e8f0;
   }
 
@@ -459,30 +464,34 @@
     min-width: 0;
     box-shadow: none;
     border: 1px solid #e2e8f0;
-    background: #f8fafc;
-    border-radius: 10px;
+    background: #ffffff;
+    border-radius: 8px;
     margin-top: 8px;
-    padding: 8px;
+    padding: 6px;
     box-sizing: border-box;
   }
 
-  .nav-dropdown-menu a {
-    display: block;
-    padding: 11px 12px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 600;
-    color: #334155;
-    background: #ffffff;
-    border: 1px solid #f1f5f9;
-    margin-bottom: 4px;
-    transition: all 0.15s ease;
+  .nav-dropdown-menu a,
+  .nav-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 12px;
+    border-radius: 6px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #1e293b;
+    background: transparent;
+    border: none;
+    margin-bottom: 2px;
+    transition: all 0.12s ease;
   }
 
-  .nav-dropdown-menu a:hover {
-    background: #eff6ff;
-    color: #2563eb;
-    border-color: #bfdbfe;
+  .nav-dropdown-menu a:hover,
+  .nav-dropdown-item:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+    border-color: transparent;
   }
 
   .nav-menu-logout {
@@ -5353,7 +5362,67 @@ button.rental-details-link {
   gap: 5px;
 }
 
-/* Site Footer */
+/* Desktop / Mobile Visibility Helpers */
+.mobile-only-nav-group {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .desktop-only-nav {
+    display: none !important;
+  }
+
+  .mobile-only-nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .mobile-nav-heading {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 6px 12px 4px;
+  }
+
+  .mobile-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: #1e293b;
+    text-decoration: none;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    transition: all 0.15s ease;
+  }
+
+  .mobile-nav-icon {
+    color: #64748b;
+    flex-shrink: 0;
+  }
+
+  .mobile-nav-link:hover,
+  .mobile-nav-link:active {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+  }
+
+  .mobile-nav-link:hover .mobile-nav-icon,
+  .mobile-nav-link:active .mobile-nav-icon {
+    color: #ffffff;
+  }
+}
 .site-footer {
   border-top: 1px solid #e2e8f0;
   background: #ffffff;
