@@ -40,6 +40,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import NotFound from "./pages/NotFound";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
+import { Analytics } from "@vercel/analytics/react";
 
 function AdminProtectedRoute({ children }) {
   const isAdmin = !!sessionStorage.getItem("admin_token");
@@ -527,6 +528,9 @@ const [dropdownOpen, setDropdownOpen] = useState(false);
           </div>
         </div>
       </footer>
+
+      {/* Vercel Web Analytics */}
+      <Analytics />
     </>
   );
 }
