@@ -37,6 +37,9 @@ import ResetPassword from "./pages/ResetPassword";
 import VerifyEmail from "./pages/VerifyEmail";
 import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/AdminDashboard";
+import NotFound from "./pages/NotFound";
+import Privacy from "./pages/Privacy";
+import Terms from "./pages/Terms";
 
 function AdminProtectedRoute({ children }) {
   const isAdmin = !!sessionStorage.getItem("admin_token");
@@ -508,9 +511,22 @@ const [dropdownOpen, setDropdownOpen] = useState(false);
             </ProtectedRoute>
           }
         />
-        {/* Catch-all route: gracefully redirects any unknown or 404 path back to the home page */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
+        {/* Custom 404 page for unmatched routes */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
+
+      <footer className="site-footer">
+        <div className="site-footer-inner">
+          <p>© {new Date().getFullYear()} RoomRentFinder. Zero-brokerage room rentals.</p>
+          <div className="site-footer-links">
+            <Link to="/privacy">Privacy Policy</Link>
+            <span>•</span>
+            <Link to="/terms">Terms of Service</Link>
+          </div>
+        </div>
+      </footer>
     </>
   );
 }
